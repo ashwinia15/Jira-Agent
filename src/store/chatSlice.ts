@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { ChatState, Conversation, Message } from '@/types/chat.types';
+import { ChatState, Conversation, Message, StreamEventType } from '@/types/chat.types';
 import { loadConversations, saveConversations } from '@/utils/storage';
 import { generateId, truncateText } from '@/utils/formatters';
 
@@ -11,9 +11,11 @@ const initialState: ChatState = {
   },
   ui: {
     isTyping: false,
-    sidebarOpen: true,
+    sidebarOpen: false,
     error: null,
     editingMessageId: null,
+    streamingStatus: null,
+    streamingEvent: null,
   },
   settings: {
     theme: 'light',
@@ -152,6 +154,14 @@ const chatSlice = createSlice({
       state.ui.editingMessageId = action.payload;
     },
 
+    setStreamingStatus: (state, action: PayloadAction<string | null>) => {
+      state.ui.streamingStatus = action.payload;
+    },
+
+    setStreamingEvent: (state, action: PayloadAction<StreamEventType | null>) => {
+      state.ui.streamingEvent = action.payload;
+    },
+
     // Settings
     setTheme: (state, action: PayloadAction<'light' | 'dark'>) => {
       state.settings.theme = action.payload;
@@ -179,6 +189,8 @@ export const {
   setSidebarOpen,
   setError,
   setEditingMessageId,
+  setStreamingStatus,
+  setStreamingEvent,
   setTheme,
   clearAllConversations,
 } = chatSlice.actions;

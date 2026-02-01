@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  # Frontend development service with hot reload
+  frontend-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: jira-assistant-frontend-dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_BASE_URL=${VITE_API_BASE_URL:-http://43.205.90.235:8000}
+      - VITE_JIRA_URL=${VITE_JIRA_URL:-https://your-domain.atlassian.net}
+    networks:
+      - jira-assistant-network
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+
+networks:
+  jira-assistant-network:
+    driver: bridge

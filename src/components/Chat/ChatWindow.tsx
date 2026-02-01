@@ -18,6 +18,7 @@ export const ChatWindow = () => {
     recentMessages,
     isTyping,
     editingMessageId,
+    streamingStatus,
     createConversation,
     selectConversation,
     deleteConversation,
@@ -49,6 +50,17 @@ export const ChatWindow = () => {
     createConversation();
   };
 
+  const handleSendMessage = (message: string) => {
+    // Auto-create conversation if none exists
+    if (!activeConversation) {
+      createConversation();
+      // Wait a tick for the conversation to be created, then send
+      setTimeout(() => sendMessage(message), 0);
+    } else {
+      sendMessage(message);
+    }
+  };
+
   return (
     <div className="flex h-screen bg-white">
       <ChatSidebar
@@ -62,7 +74,7 @@ export const ChatWindow = () => {
 
       <main className="flex-1 flex flex-col min-w-0" role="main">
         <ChatHeader
-          title={activeConversation?.title || 'Jira Chat Assistant'}
+          title="Jira Assistant"
           onNewChat={handleNewChat}
           onToggleSidebar={handleToggleSidebar}
         />
@@ -70,6 +82,7 @@ export const ChatWindow = () => {
         <MessageList
           messages={recentMessages}
           isTyping={isTyping}
+          streamingStatus={streamingStatus}
           onEditMessage={editMessage}
           onDeleteMessage={deleteMessage}
           onRegenerateResponse={regenerateResponse}
@@ -80,8 +93,8 @@ export const ChatWindow = () => {
         />
 
         <MessageInput
-          onSend={sendMessage}
-          disabled={isTyping || !activeConversation}
+          onSend={handleSendMessage}
+          disabled={isTyping}
         />
       </main>
     </div>

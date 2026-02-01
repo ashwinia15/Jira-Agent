@@ -40,7 +40,7 @@ export const MessageInput = ({
   return (
     <div className="border-t border-gray-200 bg-white p-4">
       <div className="max-w-4xl mx-auto">
-        <div className="relative">
+        <div className="relative flex items-end gap-2">
           <TextArea
             value={message}
             onChange={(e) => setMessage(e.target.value)}
@@ -49,7 +49,7 @@ export const MessageInput = ({
             disabled={disabled}
             autoExpand
             maxRows={5}
-            className="pr-12 resize-none"
+            className="flex-1 resize-none"
             aria-label="Message input"
             aria-describedby={showCounter ? 'character-count' : undefined}
           />
@@ -58,8 +58,9 @@ export const MessageInput = ({
             disabled={disabled || !message.trim() || isOverLimit}
             variant="primary"
             size="sm"
-            className="absolute right-2 bottom-2"
+            className="h-10 px-4 flex-shrink-0"
             aria-label="Send message"
+            data-testid="send-message-button"
           >
             <Send className="w-4 h-4" />
           </Button>

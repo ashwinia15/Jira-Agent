@@ -16,8 +16,8 @@ export const ChatHeader = ({ title, onNewChat, onToggleSidebar }: ChatHeaderProp
             variant="ghost"
             size="sm"
             onClick={onToggleSidebar}
-            className="lg:hidden"
-            aria-label="Toggle sidebar"
+            aria-label="Toggle conversation history"
+            data-testid="toggle-sidebar-button"
           >
             <Menu className="w-5 h-5" />
           </Button>

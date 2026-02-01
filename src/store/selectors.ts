@@ -41,3 +41,11 @@ export const selectEditingMessageId = (state: RootState): string | null => {
 export const selectTheme = (state: RootState): 'light' | 'dark' => {
   return state.chat.settings.theme;
 };
+
+export const selectStreamingStatus = (state: RootState): string | null => {
+  return state.chat.ui.streamingStatus;
+};
+
+export const selectStreamingEvent = (state: RootState) => {
+  return state.chat.ui.streamingEvent;
+};

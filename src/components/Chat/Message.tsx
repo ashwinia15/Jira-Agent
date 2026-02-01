@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { User, Bot } from 'lucide-react';
-import { Message as MessageType } from '@/types/chat.types';
+import { User, Bot, Search, Plus, Edit } from 'lucide-react';
+import { Message as MessageType, ResponseType } from '@/types/chat.types';
 import { MessageActions } from './MessageActions';
 import { JiraTicketCard } from './JiraTicketCard';
 import { ErrorMessage } from './ErrorMessage';
@@ -24,6 +24,42 @@ interface MessageProps {
   previousUserMessage?: string;
 }
 
+const OperationTypeBadge = ({ type }: { type: ResponseType }) => {
+  const badges: Record<ResponseType, { icon: React.ReactNode; label: string; className: string }> = {
+    SIMILAR: {
+      icon: <Search className="w-3 h-3" />,
+      label: 'Similar Tickets',
+      className: 'bg-blue-100 text-blue-700 border-blue-200',
+    },
+    CREATED: {
+      icon: <Plus className="w-3 h-3" />,
+      label: 'Ticket Created',
+      className: 'bg-green-100 text-green-700 border-green-200',
+    },
+    UPDATED: {
+      icon: <Edit className="w-3 h-3" />,
+      label: 'Ticket Updated',
+      className: 'bg-orange-100 text-orange-700 border-orange-200',
+    },
+  };
+
+  const badge = badges[type];
+
+  return (
+    <div
+      className={cn(
+        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border',
+        badge.className
+      )}
+      role="status"
+      aria-label={badge.label}
+    >
+      {badge.icon}
+      <span>{badge.label}</span>
+    </div>
+  );
+};
+
 export const Message = ({
   message,
   onEdit,
@@ -38,6 +74,8 @@ export const Message = ({
   const [editContent, setEditContent] = useState(message.content);
   const isUser = message.role === 'user';
   const isError = message.error || message.metadata?.error;
+  const tickets = message.metadata?.tickets || [];
+  const operationType = message.metadata?.type;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(message.content);
@@ -86,6 +124,11 @@ export const Message = ({
     );
   }
 
+  // Only show badge if there are tickets or if it's not a SIMILAR response
+  const showBadge = !isUser && operationType && !isError && (
+    operationType !== 'SIMILAR' || tickets.length > 0
+  );
+
   return (
     <div className={cn('flex gap-3 group', isUser ? 'justify-end' : 'justify-start')}>
       {!isUser && (
@@ -95,6 +138,12 @@ export const Message = ({
       )}
 
       <div className={cn('flex flex-col gap-2 max-w-[80%]', isUser && 'items-end')}>
+        {/* Operation Type Badge - Only show for CREATED/UPDATED or SIMILAR with tickets */}
+        {showBadge && (
+          <OperationTypeBadge type={operationType} />
+        )}
+
+        {/* Message Content */}
         <div
           className={cn(
             'px-4 py-3 rounded-2xl',
@@ -111,14 +160,22 @@ export const Message = ({
               </ReactMarkdown>
             </div>
           )}
-
-          {message.metadata?.ticket && !isError && (
-            <div className="mt-3">
-              <JiraTicketCard ticket={message.metadata.ticket} />
-            </div>
-          )}
         </div>
 
+        {/* Tickets Display */}
+        {tickets.length > 0 && !isError && (
+          <div className="flex flex-col gap-2 w-full">
+            {tickets.map((ticket, index) => (
+              <JiraTicketCard
+                key={`${ticket.key}-${index}`}
+                ticket={ticket}
+                showSimilarityScore={operationType === 'SIMILAR'}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Message Actions */}
         <div className="flex items-center gap-2 px-2">
           <span className="text-xs text-gray-500" title={message.timestamp}>
             {formatTimestamp(message.timestamp)}

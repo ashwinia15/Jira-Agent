@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch } from '@/store/store';
 import {
@@ -11,6 +11,8 @@ import {
   setTyping,
   setError,
   setEditingMessageId,
+  setStreamingStatus,
+  setStreamingEvent,
 } from '@/store/chatSlice';
 import {
   selectActiveConversation,
@@ -20,9 +22,11 @@ import {
   selectIsTyping,
   selectError,
   selectEditingMessageId,
+  selectStreamingStatus,
+  selectStreamingEvent,
 } from '@/store/selectors';
 import { chatApi } from '@/services/api';
-import { Message } from '@/types/chat.types';
+import { Message, StreamEvent } from '@/types/chat.types';
 import { generateId } from '@/utils/formatters';
 
 export const useChat = () => {
@@ -35,6 +39,13 @@ export const useChat = () => {
   const isTyping = useSelector(selectIsTyping);
   const error = useSelector(selectError);
   const editingMessageId = useSelector(selectEditingMessageId);
+  const streamingStatus = useSelector(selectStreamingStatus);
+  const streamingEvent = useSelector(selectStreamingEvent);
+
+  // Generate session_id from conversation ID
+  const sessionId = useMemo(() => {
+    return activeConversationId || `session-${Date.now()}`;
+  }, [activeConversationId]);
 
   const handleCreateConversation = useCallback(() => {
     dispatch(createConversation({}));
@@ -54,6 +65,36 @@ export const useChat = () => {
     [dispatch]
   );
 
+  /**
+   * Handle streaming events
+   */
+  const handleStreamEvent = useCallback(
+    (event: StreamEvent) => {
+      dispatch(setStreamingEvent(event.event));
+
+      // Map event types to user-friendly status messages
+      const statusMessages: Record<string, string> = {
+        start: '🚀 Processing your request...',
+        guardrail: '🛡️ Validating request...',
+        orchestrator: '🧠 Analyzing intent...',
+        similarity: '🔍 Searching for similar tickets...',
+        similarity_found: `✅ Found ${event.count || 0} similar ticket${event.count === 1 ? '' : 's'}`,
+        similarity_not_found: '🔍 No similar tickets found',
+        ticket_created: `🎉 Created ticket ${event.ticket_key}!`,
+        ticket_updated: `✏️ Updated ticket ${event.ticket_key}!`,
+      };
+
+      const statusMessage = event.message || statusMessages[event.event] || '';
+      if (statusMessage) {
+        dispatch(setStreamingStatus(statusMessage));
+      }
+    },
+    [dispatch]
+  );
+
+  /**
+   * Send message using streaming API
+   */
   const handleSendMessage = useCallback(
     async (content: string) => {
       if (!content.trim() || !activeConversationId) return;
@@ -69,25 +110,55 @@ export const useChat = () => {
       dispatch(addMessage({ conversationId: activeConversationId, message: userMessage }));
       dispatch(setTyping(true));
       dispatch(setError(null));
+      dispatch(setStreamingStatus('🚀 Processing your request...'));
 
       try {
-        // Call API
-        const response = await chatApi.sendMessage({
-          conversationId: activeConversationId,
-          message: content.trim(),
-        });
+        // Call streaming API
+        const response = await chatApi.sendMessageStream(
+          {
+            session_id: sessionId,
+            question: content.trim(),
+          },
+          handleStreamEvent
+        );
 
-        // Add AI response
-        const aiMessage: Message = {
-          id: response.messageId,
-          role: 'assistant',
-          content: response.response,
-          timestamp: response.timestamp,
-          metadata: response.metadata,
-        };
+        // Clear streaming status
+        dispatch(setStreamingStatus(null));
+        dispatch(setStreamingEvent(null));
 
-        dispatch(addMessage({ conversationId: activeConversationId, message: aiMessage }));
+        // Handle response
+        if (response.error) {
+          const errorMsg: Message = {
+            id: generateId(),
+            role: 'assistant',
+            content: `Error: ${response.error}`,
+            timestamp: new Date().toISOString(),
+            error: true,
+            metadata: {
+              error: true,
+              errorMessage: response.error,
+            },
+          };
+          dispatch(addMessage({ conversationId: activeConversationId, message: errorMsg }));
+          dispatch(setError(response.error));
+        } else {
+          // Add AI response with tickets
+          const aiMessage: Message = {
+            id: generateId(),
+            role: 'assistant',
+            content: response.message,
+            timestamp: new Date().toISOString(),
+            metadata: {
+              tickets: response.tickets,
+              type: response.type,
+            },
+          };
+          dispatch(addMessage({ conversationId: activeConversationId, message: aiMessage }));
+        }
       } catch (err: any) {
+        dispatch(setStreamingStatus(null));
+        dispatch(setStreamingEvent(null));
+        
         const errorMessage = err.message || 'Failed to send message. Please try again.';
         dispatch(setError(errorMessage));
 
@@ -109,7 +180,7 @@ export const useChat = () => {
         dispatch(setTyping(false));
       }
     },
-    [activeConversationId, dispatch]
+    [activeConversationId, sessionId, dispatch, handleStreamEvent]
   );
 
   const handleEditMessage = useCallback(
@@ -123,31 +194,10 @@ export const useChat = () => {
       }));
       dispatch(setEditingMessageId(null));
 
-      // Regenerate AI response
-      dispatch(setTyping(true));
-
-      try {
-        const response = await chatApi.sendMessage({
-          conversationId: activeConversationId,
-          message: newContent,
-        });
-
-        const aiMessage: Message = {
-          id: response.messageId,
-          role: 'assistant',
-          content: response.response,
-          timestamp: response.timestamp,
-          metadata: response.metadata,
-        };
-
-        dispatch(addMessage({ conversationId: activeConversationId, message: aiMessage }));
-      } catch (err: any) {
-        dispatch(setError(err.message || 'Failed to regenerate response'));
-      } finally {
-        dispatch(setTyping(false));
-      }
+      // Regenerate AI response using streaming
+      await handleSendMessage(newContent);
     },
-    [activeConversationId, dispatch]
+    [activeConversationId, dispatch, handleSendMessage]
   );
 
   const handleDeleteMessage = useCallback(
@@ -164,29 +214,44 @@ export const useChat = () => {
 
       dispatch(setTyping(true));
       dispatch(setError(null));
+      dispatch(setStreamingStatus('🔄 Regenerating response...'));
 
       try {
-        const response = await chatApi.sendMessage({
-          conversationId: activeConversationId,
-          message: userMessageContent,
-        });
+        const response = await chatApi.sendMessageStream(
+          {
+            session_id: sessionId,
+            question: userMessageContent,
+          },
+          handleStreamEvent
+        );
 
-        const aiMessage: Message = {
-          id: response.messageId,
-          role: 'assistant',
-          content: response.response,
-          timestamp: response.timestamp,
-          metadata: response.metadata,
-        };
+        dispatch(setStreamingStatus(null));
+        dispatch(setStreamingEvent(null));
 
-        dispatch(addMessage({ conversationId: activeConversationId, message: aiMessage }));
+        if (response.error) {
+          dispatch(setError(response.error));
+        } else {
+          const aiMessage: Message = {
+            id: generateId(),
+            role: 'assistant',
+            content: response.message,
+            timestamp: new Date().toISOString(),
+            metadata: {
+              tickets: response.tickets,
+              type: response.type,
+            },
+          };
+          dispatch(addMessage({ conversationId: activeConversationId, message: aiMessage }));
+        }
       } catch (err: any) {
+        dispatch(setStreamingStatus(null));
+        dispatch(setStreamingEvent(null));
         dispatch(setError(err.message || 'Failed to regenerate response'));
       } finally {
         dispatch(setTyping(false));
       }
     },
-    [activeConversationId, dispatch]
+    [activeConversationId, sessionId, dispatch, handleStreamEvent]
   );
 
   const handleRetryMessage = useCallback(
@@ -216,6 +281,8 @@ export const useChat = () => {
     isTyping,
     error,
     editingMessageId,
+    streamingStatus,
+    streamingEvent,
 
     // Actions
     createConversation: handleCreateConversation,

@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # Frontend service
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_BASE_URL=${VITE_API_BASE_URL:-http://43.205.90.235:8000}
+        - VITE_JIRA_URL=${VITE_JIRA_URL:-https://your-domain.atlassian.net}
+    container_name: jira-assistant-frontend
+    ports:
+      - "3000:80"
+    environment:
+      - NODE_ENV=production
+    networks:
+      - jira-assistant-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    depends_on:
+      - backend
+
+  # Backend service (placeholder - assumes backend in ../backend or separate repo)
+  backend:
+    image: jira-assistant-backend:latest
+    container_name: jira-assistant-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - JIRA_URL=${JIRA_URL}
+      - JIRA_EMAIL=${JIRA_EMAIL}
+      - JIRA_API_TOKEN=${JIRA_API_TOKEN}
+      - JIRA_PROJECT_KEY=${JIRA_PROJECT_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    networks:
+      - jira-assistant-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # Uncomment if backend is in ../backend directory
+    # build:
+    #   context: ../backend
+    #   dockerfile: Dockerfile
+
+networks:
+  jira-assistant-network:
+    driver: bridge
+
+volumes:
+  vector-store:
+    driver: local

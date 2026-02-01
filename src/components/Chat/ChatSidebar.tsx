@@ -30,10 +30,10 @@ export const ChatSidebar = ({
 
   return (
     <>
-      {/* Mobile overlay */}
+      {/* Overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-black/50 z-40"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -42,8 +42,8 @@ export const ChatSidebar = ({
       {/* Sidebar */}
       <aside
         className={cn(
-          'fixed lg:static inset-y-0 left-0 z-50 w-80 bg-sidebar border-r border-gray-200 flex flex-col transition-transform duration-300',
-          isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          'fixed inset-y-0 left-0 z-50 w-80 bg-sidebar border-r border-gray-200 flex flex-col transition-transform duration-300',
+          isOpen ? 'translate-x-0' : '-translate-x-full'
         )}
         aria-label="Conversation list"
       >
@@ -54,8 +54,8 @@ export const ChatSidebar = ({
             variant="ghost"
             size="sm"
             onClick={onClose}
-            className="lg:hidden"
             aria-label="Close sidebar"
+            data-testid="close-sidebar-button"
           >
             <X className="w-5 h-5" />
           </Button>

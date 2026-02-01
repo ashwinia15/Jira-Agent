@@ -6,6 +6,7 @@ import { Message as MessageType } from '@/types/chat.types';
 interface MessageListProps {
   messages: MessageType[];
   isTyping: boolean;
+  streamingStatus?: string | null;
   onEditMessage?: (messageId: string, newContent: string) => void;
   onDeleteMessage?: (messageId: string) => void;
   onRegenerateResponse?: (userMessageContent: string) => void;
@@ -18,6 +19,7 @@ interface MessageListProps {
 export const MessageList = ({
   messages,
   isTyping,
+  streamingStatus,
   onEditMessage,
   onDeleteMessage,
   onRegenerateResponse,
@@ -28,14 +30,33 @@ export const MessageList = ({
 }: MessageListProps) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const shouldAutoScrollRef = useRef(true);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    if (shouldAutoScrollRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior });
+    }
   };
 
+  // Check if user is near bottom of scroll
+  const handleScroll = () => {
+    if (!containerRef.current) return;
+    
+    const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
+    const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+    
+    shouldAutoScrollRef.current = isNearBottom;
+  };
+
+  // Always scroll to bottom when new messages arrive or typing starts
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, isTyping]);
+    scrollToBottom('smooth');
+  }, [messages.length, isTyping]);
+
+  // Instant scroll on mount
+  useEffect(() => {
+    scrollToBottom('auto');
+  }, []);
 
   const getPreviousUserMessage = (index: number): string | undefined => {
     for (let i = index - 1; i >= 0; i--) {
@@ -94,6 +115,7 @@ export const MessageList = ({
       role="log"
       aria-live="polite"
       aria-label="Chat messages"
+      onScroll={handleScroll}
     >
       <div className="max-w-4xl mx-auto space-y-6">
         {messages.map((message, index) => (
@@ -115,7 +137,7 @@ export const MessageList = ({
 
         {isTyping && (
           <div className="flex justify-start">
-            <TypingIndicator />
+            <TypingIndicator status={streamingStatus} />
           </div>
         )}
 
