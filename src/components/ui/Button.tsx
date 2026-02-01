@@ -1,0 +1,40 @@
+import { ButtonHTMLAttributes, forwardRef } from 'react';
+import { cn } from '@/utils/cn';
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant = 'primary', size = 'md', children, disabled, ...props }, ref) => {
+    const baseStyles =
+      'inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 rounded-lg';
+
+    const variants = {
+      primary: 'bg-primary-500 text-white hover:bg-primary-600 active:bg-primary-700',
+      secondary: 'bg-gray-200 text-gray-900 hover:bg-gray-300 active:bg-gray-400',
+      ghost: 'hover:bg-gray-100 text-gray-700 active:bg-gray-200',
+      danger: 'bg-red-500 text-white hover:bg-red-600 active:bg-red-700',
+    };
+
+    const sizes = {
+      sm: 'h-8 px-3 text-sm',
+      md: 'h-10 px-4 text-base',
+      lg: 'h-12 px-6 text-lg',
+    };
+
+    return (
+      <button
+        ref={ref}
+        className={cn(baseStyles, variants[variant], sizes[size], className)}
+        disabled={disabled}
+        {...props}
+      >
+        {children}
+      </button>
+    );
+  }
+);
+
+Button.displayName = 'Button';
